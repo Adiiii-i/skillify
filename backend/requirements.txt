@@ -2,6 +2,7 @@ fastapi
 uvicorn[standard]
 python-multipart
 PyPDF2
+pdfplumber
 pydantic
 python-dotenv
 groq
