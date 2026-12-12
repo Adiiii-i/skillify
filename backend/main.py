@@ -50,19 +50,9 @@ app.add_middleware(
 def health_check():
     return {"status": "ok", "service": "Skillify"}
 
-@app.post("/api/analyze", response_model=ScreeningResult)
-async def analyze_resume(
-    resume: UploadFile = File(...),
-    job_description: str = Form(...),
-):
-    if not resume.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
-    pdf_bytes = await resume.read()
-    try:
-        result = await screen_resume(pdf_bytes, job_description)
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+from app.api.analyze import router as analyze_router
+
+app.include_router(analyze_router, prefix="/api")
 
 @app.post("/api/premium")
 async def premium_suite(
@@ -77,7 +67,7 @@ async def premium_suite(
         resume_text = extract_text_from_pdf(pdf_bytes)
         
         # Single AI call for both documents
-        result = get_premium_suite(resume_text, job_description)
+        result = await get_premium_suite(resume_text, job_description)
         return result
     except Exception as e:
         print(f"DEBUG ERROR: {str(e)}")

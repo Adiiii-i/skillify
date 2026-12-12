@@ -1,0 +1,131 @@
+{
+  "Backend Engineer": {
+    "junior": {
+      "must": [
+        "python",
+        "sql",
+        "git"
+      ],
+      "nice": [
+        "docker",
+        "fastapi"
+      ]
+    },
+    "mid": {
+      "must": [
+        "python",
+        "fastapi",
+        "sql",
+        "docker",
+        "rest"
+      ],
+      "nice": [
+        "kubernetes",
+        "aws",
+        "kafka",
+        "ci/cd"
+      ]
+    },
+    "senior": {
+      "must": [
+        "python",
+        "fastapi",
+        "postgresql",
+        "docker",
+        "kubernetes",
+        "aws",
+        "system design"
+      ],
+      "nice": [
+        "kafka",
+        "terraform",
+        "grpc"
+      ]
+    }
+  },
+  "Frontend Engineer": {
+    "junior": {
+      "must": [
+        "html",
+        "css",
+        "javascript",
+        "react"
+      ],
+      "nice": [
+        "git",
+        "tailwind css"
+      ]
+    },
+    "mid": {
+      "must": [
+        "javascript",
+        "react",
+        "typescript",
+        "git",
+        "css"
+      ],
+      "nice": [
+        "next.js",
+        "ci/cd",
+        "jest"
+      ]
+    },
+    "senior": {
+      "must": [
+        "javascript",
+        "react",
+        "typescript",
+        "next.js",
+        "system design"
+      ],
+      "nice": [
+        "aws",
+        "docker"
+      ]
+    }
+  },
+  "Full Stack Engineer": {
+    "junior": {
+      "must": [
+        "javascript",
+        "react",
+        "node.js",
+        "sql"
+      ],
+      "nice": [
+        "git",
+        "html"
+      ]
+    },
+    "mid": {
+      "must": [
+        "javascript",
+        "react",
+        "node.js",
+        "postgresql",
+        "docker",
+        "git"
+      ],
+      "nice": [
+        "aws",
+        "typescript",
+        "ci/cd"
+      ]
+    },
+    "senior": {
+      "must": [
+        "typescript",
+        "react",
+        "node.js",
+        "postgresql",
+        "docker",
+        "kubernetes",
+        "aws"
+      ],
+      "nice": [
+        "terraform",
+        "kafka"
+      ]
+    }
+  }
+}

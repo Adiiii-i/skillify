@@ -1,6 +1,6 @@
 // Author: Aadi (@Adiiii-i)
 // Skillify - Core UI
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import './index.css';
@@ -17,8 +17,7 @@ import ResumePreview from './components/ResumePreview';
 import CoverLetterPreview from './components/CoverLetterPreview';
 import { exportToPDF, exportViaPrint, exportToDocx } from './utils/pdfExport';
 import { 
-  analyzeAtsScore, buildTailoredResume,
-  generateCoverLetter, generateSkillGap, generateOutreach 
+  analyzeResume
 } from './services/api';
 
 const formatMarkdown = (text) => {
@@ -33,11 +32,11 @@ const formatMarkdown = (text) => {
 };
 
 const TABS = [
-  { id: 'cv-scoring', name: 'CV Scoring (ATS)', desc: 'Analyze your resume with AI-powered insights', icon: BarChart2, prompt: 'Analyze this resume against standard ATS criteria. Score it out of 100.' },
-  { id: 'resume-builder', name: 'AI Resume Builder', desc: 'Create a professional resume outline with AI', icon: Briefcase, prompt: 'Extract my resume data and formulate an optimized, professional resume structure.' },
-  { id: 'upskill', name: 'Skill Gap Roadmap', desc: 'Identify exactly what skills you are missing for this role', icon: Target, prompt: 'Compare this resume against the job description to find missing skills and provide a roadmap.' },
-  { id: 'cover-letter', name: 'Cover Letter Generator', desc: 'Generate a perfect cover letter in seconds', icon: FileText, prompt: 'Write a highly professional and compelling cover letter based precisely on my resume experience.' },
-  { id: 'outreach', name: 'Outreach Generator', desc: 'Craft professional cold emails & DMs', icon: Send, prompt: 'Write a short, punchy cold outreach message targeting this exact role in both professional and creative tones.' },
+  { id: 'cv-scoring', name: 'CV Scoring (ATS)', desc: 'Analyze your resume with AI-powered insights', icon: BarChart2 },
+  { id: 'resume-builder', name: 'AI Resume Builder', desc: 'Create a professional resume outline with AI', icon: Briefcase },
+  { id: 'upskill', name: 'Skill Gap Roadmap', desc: 'Identify exactly what skills you are missing for this role', icon: Target },
+  { id: 'cover-letter', name: 'Cover Letter Generator', desc: 'Generate a perfect cover letter in seconds', icon: FileText },
+  { id: 'outreach', name: 'Outreach Generator', desc: 'Craft professional cold emails & DMs', icon: Send },
 ];
 
 const GAME_FRAMES = [
@@ -104,26 +103,7 @@ export default function App() {
     console.log("firing analysis for:", activeTab.id);
 
     try {
-      let data;
-      switch (activeTab.id) {
-        case 'cv-scoring':
-          data = await analyzeAtsScore(file, activeTab.prompt);
-          break;
-        case 'resume-builder':
-          data = await buildTailoredResume(file, activeTab.prompt);
-          break;
-        case 'upskill':
-          data = await generateSkillGap(file, jobDescription, activeTab.prompt);
-          break;
-        case 'cover-letter':
-          data = await generateCoverLetter(file, jobDescription, activeTab.prompt);
-          break;
-        case 'outreach':
-          data = await generateOutreach(file, jobDescription, activeTab.prompt);
-          break;
-        default:
-          throw new Error("Unknown feature selected.");
-      }
+      const data = await analyzeResume(file, jobDescription);
       setResult(data);
     } catch (err) {
       console.error("Backend is acting up:", err);
@@ -364,16 +344,54 @@ export default function App() {
                                 </div>
                                 <div className="grid md:grid-cols-2 gap-6">
                                     <div className="bg-muted/30 rounded-xl p-5 border border-border/50">
-                                        <h4 className="flex items-center gap-2 font-bold mb-3 text-foreground"><CheckCircle2 className="w-5 h-5 text-[#10b981]" /> Strengths</h4>
-                                        <ul className="space-y-2">
-                                            {result?.breakdown?.strengths?.map((str, i) => <li key={i} className="text-sm text-muted-foreground"> <span className="text-[#10b981] mr-1">•</span> {str}</li>) || <li className="text-sm italic">No specific strengths mapped.</li>}
+                                        <h4 className="flex items-center gap-2 font-bold mb-3 text-foreground"><CheckCircle2 className="w-5 h-5 text-[#10b981]" /> Format Checks</h4>
+                                        <ul className="space-y-3">
+                                            {result?.format_checks?.map((check, i) => (
+                                                <li key={i} className="text-sm text-muted-foreground flex flex-col">
+                                                    <div className="flex items-center gap-2">
+                                                        {check.passed ? <CheckCircle2 className="w-4 h-4 text-[#10b981]" /> : <XCircle className="w-4 h-4 text-destructive" />}
+                                                        <span className="font-semibold text-foreground">{check.label}</span>
+                                                    </div>
+                                                    <span className="ml-6 mt-1 text-xs">{check.detail}</span>
+                                                </li>
+                                            )) || <li className="text-sm italic">No checks run.</li>}
                                         </ul>
                                     </div>
-                                    <div className="bg-muted/30 rounded-xl p-5 border border-border/50">
-                                        <h4 className="flex items-center gap-2 font-bold mb-3 text-foreground"><AlertCircle className="w-5 h-5 text-[#f59e0b]" /> Areas for Improvement</h4>
-                                        <ul className="space-y-2">
-                                            {result?.breakdown?.weaknesses?.map((weak, i) => <li key={i} className="text-sm text-muted-foreground"> <span className="text-[#f59e0b] mr-1">•</span> {weak}</li>) || <li className="text-sm italic">No specific gaps found.</li>}
-                                        </ul>
+                                    <div className="flex flex-col gap-6">
+                                        <div className="bg-muted/30 rounded-xl p-5 border border-border/50">
+                                            <h4 className="flex items-center gap-2 font-bold mb-3 text-foreground"><CheckCircle2 className="w-5 h-5 text-primary" /> Score Breakdown</h4>
+                                            <ul className="space-y-3">
+                                                {result?.breakdown?.map((item, i) => (
+                                                    <li key={i} className="text-sm text-muted-foreground">
+                                                        <div className="flex justify-between font-semibold text-foreground">
+                                                            <span>{item.label}</span>
+                                                            <span>{item.points}/{item.max}</span>
+                                                        </div>
+                                                        <div className="text-xs mt-1">{item.why}</div>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                        {result?.caps_applied?.length > 0 && (
+                                            <div className="bg-destructive/10 rounded-xl p-5 border border-destructive/20">
+                                                <h4 className="flex items-center gap-2 font-bold mb-3 text-destructive"><AlertCircle className="w-5 h-5" /> Caps Applied</h4>
+                                                <ul className="space-y-2">
+                                                    {result.caps_applied.map((cap, i) => (
+                                                        <li key={i} className="text-sm text-destructive font-medium">• {cap.reason} (Max: {cap.cap})</li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
+                                        {result?.quick_wins?.length > 0 && (
+                                            <div className="bg-primary/10 rounded-xl p-5 border border-primary/20">
+                                                <h4 className="flex items-center gap-2 font-bold mb-3 text-primary"><Target className="w-5 h-5" /> Quick Wins (Potential: {result.potential_score})</h4>
+                                                <ul className="space-y-2">
+                                                    {result.quick_wins.map((win, i) => (
+                                                        <li key={i} className="text-sm text-primary font-medium">• {win}</li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </>
@@ -426,7 +444,7 @@ export default function App() {
                                    </div>
                                    <div className="p-0 scale-[0.85] md:scale-100 origin-top overflow-x-auto custom-scrollbar">
                                       <ResumePreview 
-                                        data={result?.tailored_resume || result?.recommendation || "Generated resume content goes here."} 
+                                        data={result?.tailored_resume || "Click 'Analyze Resume' to generate your tailored resume."} 
                                         className="shadow-xl mx-auto"
                                       />
                                    </div>
@@ -446,14 +464,14 @@ export default function App() {
                                             <p className="text-sm text-muted-foreground mt-1">Based on JD compatibility</p>
                                         </div>
                                         <div className="text-3xl font-black text-primary">
-                                            {result?.match_percentage || 0}%
+                                            {result?.score || 0}%
                                         </div>
                                     </div>
                                     {/* Level Up Progress Bar */}
                                     <div className="w-full h-4 bg-muted/50 rounded-full overflow-hidden">
                                         <div 
                                             className="h-full bg-gradient-to-r from-primary/70 to-primary transition-all duration-1000 ease-out"
-                                            style={{ width: `${result?.match_percentage || 0}%` }}
+                                            style={{ width: `${result?.score || 0}%` }}
                                         />
                                     </div>
                                 </div>
@@ -463,23 +481,70 @@ export default function App() {
                                         <XCircle className="w-5 h-5 text-destructive" /> Critical Missing Skills
                                     </h4>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        {(result?.missing_skills || ['Loading...', 'Loading...', 'Loading...']).slice(0, 3).map((skill, i) => (
+                                        {(result?.gaps || []).slice(0, 3).map((gap, i) => (
                                             <div key={i} className="bg-destructive/5 border border-destructive/20 rounded-lg p-4 flex flex-col items-center justify-center text-center shadow-sm">
                                                 <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center mb-2">
                                                     <AlertCircle className="w-5 h-5 text-destructive" />
                                                 </div>
-                                                <span className="font-bold text-foreground">{skill}</span>
+                                                <span className="font-bold text-foreground">{gap.skill}</span>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
 
-                                <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 mt-2">
-                                    <h4 className="font-bold mb-2 flex items-center gap-2 text-primary">Next Steps Advice</h4>
-                                    <p className="text-muted-foreground text-sm leading-relaxed">
-                                        {result?.next_steps_advice || "Generating a career roadmap for you..."}
-                                    </p>
-                                </div>
+                                {result?.gap_plans && result.gap_plans.length > 0 ? (
+                                    <div className="flex flex-col gap-4">
+                                        <h4 className="font-bold flex items-center gap-2 text-foreground text-lg mb-2">
+                                            <Target className="w-5 h-5 text-primary" /> Personalized Action Plans
+                                        </h4>
+                                        {result.gap_plans.map((plan, i) => (
+                                            <div key={i} className="bg-card border border-border/50 rounded-xl p-5 shadow-sm">
+                                                <div className="flex justify-between items-start mb-3">
+                                                    <h5 className="font-bold text-lg text-foreground flex items-center gap-2">
+                                                        <span className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm">{i + 1}</span>
+                                                        {plan.skill}
+                                                    </h5>
+                                                    <span className="text-xs font-semibold bg-muted px-2 py-1 rounded-md text-muted-foreground">
+                                                        ~{plan.time_estimate_weeks} weeks
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                                                    <div className="space-y-3">
+                                                        <div>
+                                                            <strong className="text-sm text-foreground block mb-1">Why it's needed:</strong>
+                                                            <p className="text-sm text-muted-foreground">{plan.why_this_jd_needs_it}</p>
+                                                        </div>
+                                                        <div>
+                                                            <strong className="text-sm text-foreground block mb-1">Action to take:</strong>
+                                                            <p className="text-sm text-muted-foreground">{plan.action}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-3 bg-muted/30 p-3 rounded-lg border border-border/50">
+                                                        <div>
+                                                            <strong className="text-sm text-primary flex items-center gap-1 mb-1">
+                                                                <FileText className="w-3 h-3" /> Project Idea
+                                                            </strong>
+                                                            <p className="text-sm text-muted-foreground">{plan.project_idea}</p>
+                                                        </div>
+                                                        <div>
+                                                            <strong className="text-sm text-[#10b981] flex items-center gap-1 mb-1">
+                                                                <CheckCircle2 className="w-3 h-3" /> Proof for recruiters
+                                                            </strong>
+                                                            <p className="text-sm text-muted-foreground">{plan.proof_to_show_recruiters}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 mt-2">
+                                        <h4 className="font-bold mb-2 flex items-center gap-2 text-primary">Next Steps Advice</h4>
+                                        <p className="text-muted-foreground text-sm leading-relaxed">
+                                            Generating a career roadmap for you...
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -521,7 +586,7 @@ export default function App() {
                                    </div>
                                    <div className="p-0 scale-[0.8] md:scale-95 lg:scale-100 origin-top overflow-x-auto custom-scrollbar">
                                       <CoverLetterPreview 
-                                        data={result?.cover_letter || result?.recommendation || "Generated cover letter output goes here."} 
+                                        data={result?.cover_letter || "Generated cover letter output goes here."} 
                                         className="shadow-xl mx-auto"
                                       />
                                    </div>
@@ -559,7 +624,7 @@ export default function App() {
                                         <button 
                                             className="p-2 bg-muted/80 backdrop-blur-sm border border-border rounded-lg hover:bg-muted text-foreground transition-all shadow-sm flex items-center gap-2 text-xs font-semibold" 
                                             onClick={() => navigator.clipboard.writeText(
-                                                outreachTone === 'professional' ? (result?.professional_message || '') : (result?.creative_message || '')
+                                                outreachTone === 'professional' ? (result?.outreach_professional || '') : (result?.outreach_creative || '')
                                             )}
                                         >
                                             <Copy className="w-3.5 h-3.5" /> Copy
@@ -567,8 +632,8 @@ export default function App() {
                                     </div>
                                     <div className="bg-card border border-border/50 shadow-inner rounded-xl p-8 min-h-[250px] font-medium text-foreground leading-relaxed whitespace-pre-wrap">
                                         {outreachTone === 'professional' 
-                                            ? (result?.professional_message || "Generating a professional outreach message...") 
-                                            : (result?.creative_message || "Generating a creative outreach message...")}
+                                            ? (result?.outreach_professional || "Generating a professional outreach message...") 
+                                            : (result?.outreach_creative || "Generating a creative outreach message...")}
                                     </div>
                                 </div>
                             </div>
