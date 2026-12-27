@@ -20,5 +20,6 @@ build/
 # OS files
 .DS_Store
 Thumbs.db
-# Runtime cache
+# Runtime cache & local database
 backend/app/data/cache/
+backend/app/data/*.db

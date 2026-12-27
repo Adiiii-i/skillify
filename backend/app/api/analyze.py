@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, UploadFile, Form, HTTPException
+from fastapi.responses import FileResponse
 from typing import Dict, Any
 import asyncio
 import time
@@ -11,6 +12,7 @@ from app.engine.scoring import calculate_score, determine_level_fit
 from app.engine.skills import SkillTaxonomy
 from app.engine.explain import filter_strengths, filter_weaknesses, validate_gap_plans
 from app.storage.cache import AnalysisCache
+from app.data.samples_catalog import list_samples, get_sample_pdf_path, load_role_profiles
 
 router = APIRouter()
 taxonomy = SkillTaxonomy()
@@ -168,8 +170,64 @@ async def analyze_endpoint(
         "outreach_creative": prose_data.get("outreach_creative", "Could not generate creative message.")
     }
     
-    # Cache and set ID
-    analysis_id = cache.set(raw_text, job_description, ENGINE_VERSION, response_dict)
+    # Cache and set ID in database
+    analysis_id = cache.set(
+        raw_text,
+        job_description,
+        ENGINE_VERSION,
+        response_dict,
+        resume_filename=resume.filename or "resume.pdf",
+    )
     response_dict["analysis_id"] = analysis_id
-    
+
     return AnalysisResponse(**response_dict)
+
+
+@router.get("/history")
+async def get_history(limit: int = 20):
+    """Return recent saved analyses from the database."""
+    safe_limit = max(1, min(limit, 100))
+    return {"items": cache.db.list_history(limit=safe_limit)}
+
+
+@router.get("/history/{analysis_id}", response_model=AnalysisResponse)
+async def get_history_item(analysis_id: str):
+    """Fetch a single saved analysis by ID."""
+    record = cache.get_by_id(analysis_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Analysis not found.")
+    return AnalysisResponse(**record)
+
+
+@router.delete("/history/{analysis_id}")
+async def delete_history_item(analysis_id: str):
+    """Delete a saved analysis by ID."""
+    deleted = cache.db.delete_analysis(analysis_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Analysis not found.")
+    return {"deleted": True, "analysis_id": analysis_id}
+
+
+@router.get("/samples")
+async def get_samples():
+    """List curated sample resumes and matching job descriptions."""
+    return {"samples": list_samples()}
+
+
+@router.get("/samples/{sample_id}/pdf")
+async def download_sample_pdf(sample_id: str):
+    """Serve a curated sample resume PDF for one-click studio evaluation."""
+    sample = get_sample_pdf_path(sample_id)
+    if not sample:
+        raise HTTPException(status_code=404, detail="Sample resume not found.")
+    return FileResponse(
+        sample["path"],
+        media_type="application/pdf",
+        filename=sample["filename"],
+    )
+
+
+@router.get("/role-profiles")
+async def get_role_profiles():
+    """Return canonical role skill expectations used by the scoring engine."""
+    return {"profiles": load_role_profiles()}
