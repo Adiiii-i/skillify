@@ -19,15 +19,24 @@ taxonomy = SkillTaxonomy()
 cache = AnalysisCache()
 ENGINE_VERSION = "v2.0.0"
 
+MAX_PDF_BYTES = 10 * 1024 * 1024  # 10 MB
+
 @router.post("/analyze", response_model=AnalysisResponse)
 async def analyze_endpoint(
     resume: UploadFile = File(...),
     job_description: str = Form(...)
 ):
-    if not resume.filename.lower().endswith(".pdf"):
+    filename = (resume.filename or "").strip()
+    if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
-        
+    if not job_description.strip():
+        raise HTTPException(status_code=400, detail="Job description cannot be empty.")
+
     pdf_bytes = await resume.read()
+    if not pdf_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded PDF file is empty.")
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="PDF file exceeds 10 MB limit.")
     
     # 1. Parse and format check (PDF Inspection)
     # Start with a guess for experience to run checks, then re-run if needed,

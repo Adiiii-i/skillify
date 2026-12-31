@@ -1,82 +1,28 @@
-# Skillify 🚀
-### Next-Gen AI Resume Screening & Tailoring Platform
+# Skillify
 
-Skillify is a premium, high-fidelity SaaS platform engineered to transform the hiring process. Built with a **cinematic obsidian aesthetic** and powered by **LLama 3.3 (Groq)**, it performs 16 critical analyses to ensure resumes cut through the ATS noise and convert into interview callbacks.
+Resume-to-JD scorer and PDF layout inspector built with FastAPI (`backend/`) and React (`frontend/`).
 
-![Skillify Banner](https://img.shields.io/badge/Aesthetic-Cinematic_Dark-00FFB2?style=for-the-badge)
-![Tech Stack](https://img.shields.io/badge/Stack-React_|_FastAPI_|_Groq-7C3AED?style=for-the-badge)
+The v2 pipeline (`POST /api/analyze`) separates deterministic scoring from LLM text extraction:
+- `backend/app/engine/pdf_inspect.py` checks extractable text, page count vs. experience, multi-column coordinates, tables, and hidden/white text via `pdfplumber`.
+- `backend/app/engine/scoring.py`, `skills.py`, and `parsing.py` merge overlapping date intervals, normalize skills against `skill_taxonomy.json` (including `C++`, `C#`, `.NET`, `Go`, `R`, `C`), and compute a 100-point score with experience caps.
+- `backend/app/storage/` caches results by SHA-256 of `(engine_version, resume_text, jd_text)` in SQLite.
 
----
+Legacy v1 endpoints (`/api/premium`, `/api/tailor`, `/api/cover-letter`) remain in `backend/main.py`; the React frontend uses `/api/analyze`, `/api/history`, `/api/samples`, and `/api/role-profiles`. Live `/api/analyze` requests require `GROQ_API_KEY`; deterministic scoring, PDF inspection, caching, and sample routes run offline.
 
-## ✨ Key Features
+### Running & Testing
 
-- 🟢 **AI Resume Screening**: Instant, strict ATS score breakdown (Technical Skills, Experience, Education, Domain Knowledge).
-- 🟣 **Premium Tailoring**: AI-driven CV rewriting to perfectly align with specific Job Descriptions.
-- 🔵 **Interview Prep**: Targeted interview questions, rounds to expect, and pro-tips based on the resume/JD match.
-- 🟡 **Resource Roadmap**: Auto-generated learning paths with LeetCode, YouTube, and GitHub project recommendations.
-- 🎨 **Cinematic UI**: Obsidian background with neon emerald accents, animated mesh gradients, and 3D mockups.
-- 📂 **Templates Coming Soon**: Sleek, ATS-optimized resume templates designed for conversion.
-
----
-
-## 🛠️ Tech Stack
-
-### **Frontend**
-- **React 18** (Vite)
-- **CSS3** (Custom glassmorphism design system)
-- **html2pdf.js** (PDF generation)
-- **Framer Motion / Keyframe Animations** (Micro-interactions)
-
-### **Backend**
-- **FastAPI** (Python 3.10+)
-- **Groq SDK** (Llama-3.3-70b-versatile)
-- **PyPDF2** (Resume parsing)
-- **Uvicorn/Gunicorn** (Web server)
-
----
-
-## 🚀 Deployment Guide
-
-### **1. Backend (Render)**
-- **Root Directory**: `backend`
-- **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- **Env Vars**:
-  - `GROQ_API_KEY`: Your Groq Cloud API Key.
-  - `FRONTEND_URL`: Your Vercel domain (or `*` for development).
-
-### **2. Frontend (Vercel)**
-- **Root Directory**: `frontend`
-- **Framework Preset**: `Vite`
-- **Env Vars**:
-  - `VITE_API_URL`: Your Render Service URL (e.g. `https://skillsync-backend.onrender.com`).
-
----
-
-## 📦 Installation (Local)
-
-### **Backend**
 ```bash
+# Backend
 cd backend
-python -m venv venv
-source venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload
+cp .env.example .env   # add GROQ_API_KEY for live extraction
+uvicorn main:app --reload --port 8000
+
+# Offline tests & sample evaluation
+pytest -v
+python eval_samples.py
+
+# Frontend
+cd ../frontend && npm install && npm run dev
 ```
-
-### **Frontend**
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
----
-
-## 👤 Developed By
-**AADI**
-- Contact: `adiexzzz@proton.me`
-- Payment UPI: `7080359767@fam`
-
----
-*Skillify — Converting Resumes into Realistic Interviews.*

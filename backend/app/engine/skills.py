@@ -1,18 +1,24 @@
 import json
 import os
 import re
-from typing import List, Dict, Set
+from pathlib import Path
+from typing import List, Dict, Optional, Set
+
+
+_DEFAULT_DATA_DIR = str(Path(__file__).resolve().parent.parent / "data")
+
 
 class SkillTaxonomy:
-    def __init__(self, data_dir: str = "backend/app/data"):
+    def __init__(self, data_dir: Optional[str] = None):
         self.skills = []
         self.aliases_map = {}
-        
-        taxonomy_path = os.path.join(data_dir, "skill_taxonomy.json")
+
+        resolved_dir = data_dir or _DEFAULT_DATA_DIR
+        taxonomy_path = os.path.join(resolved_dir, "skill_taxonomy.json")
         if os.path.exists(taxonomy_path):
             with open(taxonomy_path, "r") as f:
                 self.skills = json.load(f)
-                
+
             for skill in self.skills:
                 canonical = skill["canonical"].lower()
                 self.aliases_map[canonical] = canonical
@@ -49,20 +55,20 @@ class SkillTaxonomy:
         Determines if a skill is 'proven' (in projects/experience),
         'listed' (only in skills section), or 'missing'.
         """
-        # Exact match with word boundaries for C, R, Go, etc.
+        # Exact match with token boundaries (handling non-word symbols like C++, C#, .NET)
         def contains_skill(text: str, skill: str) -> bool:
             if not text:
                 return False
             # Case-sensitive for short ambiguous names
             if skill.lower() in ["go", "r", "c"]:
-                # Force capital letter for these ambiguous skills
                 capitalized_skill = skill.capitalize()
-                pattern = r'\b' + re.escape(capitalized_skill) + r'\b'
-                # Also allow all-caps like GO
-                pattern2 = r'\b' + re.escape(skill.upper()) + r'\b'
+                boundary_left = r'(?<![A-Za-z0-9_+#.])'
+                boundary_right = r'(?![A-Za-z0-9_+#])'
+                pattern = boundary_left + re.escape(capitalized_skill) + boundary_right
+                pattern2 = boundary_left + re.escape(skill.upper()) + boundary_right
                 return bool(re.search(pattern, text)) or bool(re.search(pattern2, text))
-            
-            pattern = r'\b' + re.escape(skill.lower()) + r'\b'
+
+            pattern = r'(?<![A-Za-z0-9_])' + re.escape(skill.lower()) + r'(?![A-Za-z0-9_+#])'
             return bool(re.search(pattern, text.lower()))
 
         # Check all aliases
