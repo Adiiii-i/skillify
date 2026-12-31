@@ -1,82 +1,72 @@
-# Skillify 🚀
-### Next-Gen AI Resume Screening & Tailoring Platform
+# Skillify
 
-Skillify is a premium, high-fidelity SaaS platform engineered to transform the hiring process. Built with a **cinematic obsidian aesthetic** and powered by **LLama 3.3 (Groq)**, it performs 16 critical analyses to ensure resumes cut through the ATS noise and convert into interview callbacks.
+Deterministic resume-to-JD scoring, PDF ATS layout inspection, and LLM-assisted gap analysis built with FastAPI and React.
 
-![Skillify Banner](https://img.shields.io/badge/Aesthetic-Cinematic_Dark-00FFB2?style=for-the-badge)
-![Tech Stack](https://img.shields.io/badge/Stack-React_|_FastAPI_|_Groq-7C3AED?style=for-the-badge)
+## Architecture
 
----
+Skillify separates deterministic evaluation from LLM text generation:
 
-## ✨ Key Features
+1. **PDF Format Inspection (`backend/app/engine/pdf_inspect.py`)**: Uses `pdfplumber` to check text extractability, page count vs. experience level, multi-column layouts, tables, images, and hidden/white text.
+2. **Structured Extraction (`backend/app/engine/extraction.py`)**: Calls Groq / OpenAI-compatible models to extract normalized experience intervals, project bullets, and required JD skills.
+3. **Deterministic Scoring (`backend/app/engine/scoring.py`, `skills.py`, `parsing.py`)**:
+   - **Must-have skills (35 pts)** & **Nice-to-have skills (15 pts)**: Evaluates `proven` (found in experience/projects) vs. `listed` (skills section only) vs. `missing` using `skill_taxonomy.json` aliases and symbol-safe boundary matching (`C++`, `C#`, `Go`, `R`, `C`).
+   - **Experience match (30 pts)**: Merges overlapping date intervals before comparing against JD months.
+   - **Format & contact hygiene (20 pts)** + experience-level score caps (`cap=60` when experience is under half the requirement).
+4. **Prose & Guardrails (`backend/app/engine/explain.py`)**: Filters LLM-generated strengths/weaknesses against extracted resume text and generates concrete action plans for missing skills.
+5. **Persistence (`backend/app/storage/`)**: SHA-256 content-addressed SQLite cache and history store (`skillify.db`).
 
-- 🟢 **AI Resume Screening**: Instant, strict ATS score breakdown (Technical Skills, Experience, Education, Domain Knowledge).
-- 🟣 **Premium Tailoring**: AI-driven CV rewriting to perfectly align with specific Job Descriptions.
-- 🔵 **Interview Prep**: Targeted interview questions, rounds to expect, and pro-tips based on the resume/JD match.
-- 🟡 **Resource Roadmap**: Auto-generated learning paths with LeetCode, YouTube, and GitHub project recommendations.
-- 🎨 **Cinematic UI**: Obsidian background with neon emerald accents, animated mesh gradients, and 3D mockups.
-- 📂 **Templates Coming Soon**: Sleek, ATS-optimized resume templates designed for conversion.
+## Project Layout
 
----
-
-## 🛠️ Tech Stack
-
-### **Frontend**
-- **React 18** (Vite)
-- **CSS3** (Custom glassmorphism design system)
-- **html2pdf.js** (PDF generation)
-- **Framer Motion / Keyframe Animations** (Micro-interactions)
-
-### **Backend**
-- **FastAPI** (Python 3.10+)
-- **Groq SDK** (Llama-3.3-70b-versatile)
-- **PyPDF2** (Resume parsing)
-- **Uvicorn/Gunicorn** (Web server)
-
----
-
-## 🚀 Deployment Guide
-
-### **1. Backend (Render)**
-- **Root Directory**: `backend`
-- **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- **Env Vars**:
-  - `GROQ_API_KEY`: Your Groq Cloud API Key.
-  - `FRONTEND_URL`: Your Vercel domain (or `*` for development).
-
-### **2. Frontend (Vercel)**
-- **Root Directory**: `frontend`
-- **Framework Preset**: `Vite`
-- **Env Vars**:
-  - `VITE_API_URL`: Your Render Service URL (e.g. `https://skillsync-backend.onrender.com`).
-
----
-
-## 📦 Installation (Local)
-
-### **Backend**
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload
+```text
+skillify/
+├── backend/
+│   ├── app/
+│   │   ├── api/analyze.py       # /api/analyze, /api/history, /api/samples, /api/role-profiles
+│   │   ├── data/                # skill_taxonomy.json, role_profiles.json, sample PDFs
+│   │   ├── engine/              # pdf_inspect, parsing, skills, scoring, extraction, explain
+│   │   └── storage/             # SQLite cache and history database
+│   ├── tests/                   # pytest unit & API tests
+│   ├── eval_samples.py          # deterministic scoring evaluation runner
+│   ├── main.py                  # FastAPI entrypoint
+│   └── requirements.txt
+└── frontend/                    # React + Vite + Tailwind UI
 ```
 
-### **Frontend**
+## Local Setup
+
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # add GROQ_API_KEY
+uvicorn main:app --reload --port 8000
+```
+
+### Frontend
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
----
+## Running Tests & Evaluation
 
-## 👤 Developed By
-**AADI**
-- Contact: `adiexzzz@proton.me`
-- Payment UPI: `7080359767@fam`
+```bash
+cd backend
+pytest -v
+python eval_samples.py
+```
 
----
-*Skillify — Converting Resumes into Realistic Interviews.*
+## Limitations
+
+- LLM extraction quality still affects downstream structured parsing when resumes use non-standard layouts.
+- `/api/analyze` requires a configured `GROQ_API_KEY` for live extraction and prose generation; deterministic scoring, PDF inspection, caching, and sample endpoints work offline.
+- Legacy v1 endpoints (`/api/premium`, `/api/tailor`, `/api/cover-letter`) remain in `main.py` alongside the v2 `/api/analyze` pipeline.
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
